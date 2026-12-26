@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>화학 암기 타임어택 (모바일)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts (Noto Sans KR) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 50%, #eef2ff 100%);
+      min-height: 100dvh;
+      touch-action: manipulation;
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+    .animate-shake {
+      animation: shake 0.35s ease-in-out;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.94); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .keypad-btn {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    canvas#confetti-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 50;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-sky-200 overflow-x-hidden">
+  <!-- 신기록 축하 컨페티 캔버스 -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <div class="max-w-md mx-auto px-3.5 py-4 min-h-[100dvh] flex flex-col">
+    <!-- 상단 헤더 -->
+    <header class="flex items-center justify-between mb-3">
+      <button onclick="goHome()" class="flex items-center gap-2 group focus:outline-none">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center shadow-md active:scale-95 transition-transform">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/><path d="M5.52 16h12.96"/>
+          </svg>
+        </div>
+        <div class="text-left">
+          <h1 class="text-base font-black tracking-tight text-slate-900 leading-none">화학 타임어택</h1>
+          <span class="text-[10px] font-bold text-sky-600 uppercase tracking-wider">Mobile Pad</span>
+        </div>
+      </button>
+
+      <!-- 타이머 (퀴즈 화면에서만 표시) -->
+      <div id="header-timer" class="hidden items-center gap-1.5 bg-slate-900 text-white px-3.5 py-1.5 rounded-full shadow-md font-mono">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="timer-display" class="text-base font-bold tracking-wider">0.00</span>
+        <span class="text-[11px] text-slate-400 font-sans">초</span>
+      </div>
+    </header>
+
+    <!-- 1. 메인 홈 화면 -->
+    <main id="screen-home" class="flex-1 flex flex-col justify-center animate-pop">
+      <div class="glass-card rounded-3xl p-5 shadow-sm border border-white/80 mb-4">
+        <h2 class="text-lg font-extrabold text-slate-900 mb-3">도전할 카테고리를 선택하세요</h2>
+
+        <!-- 옵션 바: 문제 수 & 풀이 모드 -->
+        <div class="flex flex-col gap-2.5 bg-slate-50/90 border border-slate-200/80 rounded-2xl p-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-500">문제 수</span>
+            <div class="inline-flex rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
+              <button id="btn-count-5" onclick="setQuestionCount(5)" class="px-3 py-1.5 text-xs font-bold rounded-lg transition-all">5문제</button>
+              <button id="btn-count-10" onclick="setQuestionCount(10)" class="px-3 py-1.5 text-xs font-bold rounded-lg transition-all">10문제</button>
+              <button id="btn-count-max" onclick="setQuestionCount('max')" class="px-3 py-1.5 text-xs font-bold rounded-lg transition-all">최대</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-500">풀이 방식</span>
+            <div class="inline-flex rounded-xl bg-white p-1 border border-slate-200 shadow-xs">
+              <button id="btn-mode-choice" onclick="setInputMode('choice')" class="px-4 py-1.5 text-sm font-bold rounded-lg transition-all">4지선다</button>
+              <button id="btn-mode-input" onclick="setInputMode('input')" class="px-4 py-1.5 text-sm font-bold rounded-lg transition-all">자체 키패드</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 카테고리 카드 목록 -->
+      <div class="flex flex-col gap-3 mb-4">
+        <button onclick="startQuiz('mass')" class="group text-left glass-card rounded-2xl p-4 shadow-sm active:scale-[0.98] border-2 border-transparent hover:border-sky-400 transition-all flex items-center justify-between">
+          <div class="flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+              <span class="text-lg font-black">M</span>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">원자량 · 분자량 · 화학식량</h3>
+              <div id="best-mass" class="text-[11px] font-bold text-sky-600 mt-0.5">4지선다 --.--초 · 키패드 --.--초</div>
+            </div>
+          </div>
+          <span class="text-slate-300 font-bold text-lg">›</span>
+        </button>
+
+        <button onclick="startQuiz('atomicNumber')" class="group text-left glass-card rounded-2xl p-4 shadow-sm active:scale-[0.98] border-2 border-transparent hover:border-teal-400 transition-all flex items-center justify-between">
+          <div class="flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-teal-100 text-teal-600 flex items-center justify-center shrink-0">
+              <span class="text-lg font-black">Z</span>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">원자 번호 외우기</h3>
+              <div id="best-atomicNumber" class="text-[11px] font-bold text-teal-600 mt-0.5">4지선다 --.--초 · 키패드 --.--초</div>
+            </div>
+          </div>
+          <span class="text-slate-300 font-bold text-lg">›</span>
+        </button>
+
+        <button onclick="startQuiz('periodGroup')" class="group text-left glass-card rounded-2xl p-4 shadow-sm active:scale-[0.98] border-2 border-transparent hover:border-indigo-400 transition-all flex items-center justify-between">
+          <div class="flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+                <rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
+              </svg>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">주기 · 족 외우기</h3>
+              <div id="best-periodGroup" class="text-[11px] font-bold text-indigo-600 mt-0.5">4지선다 --.--초 · 키패드 --.--초</div>
+            </div>
+          </div>
+          <span class="text-slate-300 font-bold text-lg">›</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- 2. 퀴즈 화면 -->
+    <section id="screen-quiz" class="hidden flex-1 flex flex-col justify-between pb-2">
+      <!-- 상단 진행률 -->
+      <div>
+        <div class="flex items-center justify-between text-xs font-bold text-slate-500 mb-1.5">
+          <span id="quiz-category-badge" class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700">카테고리</span>
+          <span id="quiz-progress-text">1 / 10</span>
+        </div>
+        <div class="w-full h-2 bg-white/80 rounded-full overflow-hidden shadow-inner mb-3">
+          <div id="quiz-progress-bar" class="h-full bg-gradient-to-r from-sky-500 to-indigo-500 rounded-full transition-all duration-300" style="width: 10%"></div>
+        </div>
+
+        <!-- 문제 카드 -->
+        <div id="question-card" class="glass-card rounded-3xl p-5 shadow-md border border-white/80 text-center">
+          <div class="flex items-center justify-center gap-2 mb-2">
+            <span id="question-type-label" class="inline-block text-[11px] font-extrabold tracking-widest uppercase text-indigo-500 bg-indigo-50 px-2.5 py-0.5 rounded-full">
+              원자량
+            </span>
+          </div>
+          <div id="question-prompt" class="text-sm font-semibold text-slate-500">
+            다음 물질의 값을 입력하세요
+          </div>
+          <div id="question-target" class="text-5xl font-black text-slate-900 tracking-tight my-3">
+            H₂O
+          </div>
+
+          <!-- 자체 키패드 모드일 때만 보이는 입력 디스플레이 (폰 키보드 안 뜸) -->
+          <div id="pad-display-wrap" class="hidden mt-3">
+            <div
+              id="pad-display"
+              class="w-full min-h-[54px] rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center text-3xl font-black text-slate-900 tracking-wider shadow-inner transition-all"
+            >
+              <span class="text-slate-300 text-lg font-bold" id="pad-placeholder">입력하세요</span>
+            </div>
+            <p id="pad-hint" class="text-[11px] text-slate-400 font-semibold mt-1.5"></p>
+          </div>
+
+          <!-- 피드백 메시지 -->
+          <div id="feedback-message" class="h-6 mt-2.5 text-sm font-black flex items-center justify-center"></div>
+        </div>
+      </div>
+
+      <!-- 하단 입력 영역 (4지선다 또는 웹 자체 키패드) -->
+      <div class="mt-3">
+        <!-- 4지선다 영역 -->
+        <div id="choices-container" class="grid grid-cols-2 gap-3"></div>
+
+        <!-- 웹 자체 키패드 영역 -->
+        <div id="keypad-container" class="hidden">
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onpointerdown="event.preventDefault(); padPress('1')" class="keypad-btn h-14 rounded-2xl bg-white border border-slate-200/90 shadow-xs text-2xl font-black text-slate-800 active:bg-sky-100 transition-colors">1</button>
+            <button type="button" onpointerdown="event.preventDefault(); padPress('2')" class="keypad-btn h-14 rounded-2xl bg-white border border-slate-200/90 shadow-xs text-2xl font-black text-slate-800 active:bg-sky-100 transition-colors">2</button>
+            <button type="button" onpointerdown="event.preventDefault(); padPress('3')" class="keypad-btn h-14 rounded-2xl bg-white border border-slate-200/90 shadow-xs text-2xl font-black text-slate-800 active:bg-sky-100 transition-colors">3</button>
+
+            <button type="button" onpointerdown="event.preventDefault(); padPress('4')" class="keypad-btn h-14 rounded-2xl bg-white border border-slate-200/90 shadow-xs text-2xl font-black text-slate-800 active:bg-sky-100 transition-colors">4</button>
+            <button type="button" onpointerdown="event.preventDefault(); padPress('5')" class="keypad-btn h-14 rounded-2xl bg-white border border-slate-200/90 shadow-xs text-2xl font-black text-slate-800 active:bg-sky-100 transition-colors">5</button>
+            <button type="button" onpointerdown="event.preventDefault(); padPress('6')" class="keypad-btn h-14 rounded-2xl bg-white border border-slate-200/90 shadow-xs text-2xl font-black text-slate-800 active:bg-sky-100 transition-colors">6</button>
+
+            <button type="button" onpointerdown="event.preventDefault(); padPress('7')" class="keypad-btn h-14 rounded-2xl bg-white border border-slate-200/90 shadow-xs text-2xl font-black text-slate-800 active:bg-sky-100 transition-colors">7</button>
+            <button type="button" onpointerdown="event.preventDefault(); padPress('8')" class="keypad-btn h-14 rounded-2xl bg-white border border-slate-200/90 shadow-xs text-2xl font-black text-slate-800 active:bg-sky-100 transition-colors">8</button>
+            <button type="button" onpointerdown="event.preventDefault(); padPress('9')" class="keypad-btn h-14 rounded-2xl bg-white border border-slate-200/90 shadow-xs text-2xl font-black text-slate-800 active:bg-sky-100 transition-colors">9</button>
+
+            <!-- 특수키: 주기/족이면 ',', 아니면 '.' -->
+            <button id="pad-special-key" type="button" onpointerdown="event.preventDefault(); padPressSpecial()" class="keypad-btn h-14 rounded-2xl bg-slate-100 border border-slate-200 shadow-xs text-2xl font-black text-slate-700 active:bg-slate-200 transition-colors">.</button>
+            <button type="button" onpointerdown="event.preventDefault(); padPress('0')" class="keypad-btn h-14 rounded-2xl bg-white border border-slate-200/90 shadow-xs text-2xl font-black text-slate-800 active:bg-sky-100 transition-colors">0</button>
+            <button type="button" onpointerdown="event.preventDefault(); padBackspace()" class="keypad-btn h-14 rounded-2xl bg-slate-100 border border-slate-200 shadow-xs text-xl font-black text-slate-700 active:bg-rose-100 active:text-rose-600 transition-colors flex items-center justify-center" aria-label="지우기">
+              ⌫
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 mt-2">
+            <button type="button" onpointerdown="event.preventDefault(); padClear()" class="keypad-btn h-12 rounded-2xl bg-white border border-slate-200 text-sm font-extrabold text-slate-500 active:bg-slate-100 transition-colors">
+              초기화
+            </button>
+            <button type="button" onpointerdown="event.preventDefault(); padSubmit()" class="keypad-btn col-span-2 h-12 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 active:from-sky-600 active:to-indigo-700 text-white text-base font-black shadow-md transition-colors">
+              제출하기
+            </button>
+          </div>
+        </div>
+
+        <div class="text-center mt-3">
+          <button onclick="goHome()" class="text-xs font-semibold text-slate-400 hover:text-slate-600 transition-colors py-1">
+            ← 홈으로 돌아가기
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 결과 화면 -->
+    <section id="screen-result" class="hidden flex-1 flex flex-col justify-center">
+      <div class="glass-card rounded-3xl p-7 shadow-lg border border-white/80 text-center w-full animate-pop">
+        <div id="new-record-badge" class="hidden inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-amber-100 text-amber-700 font-black text-xs mb-4 shadow-xs">
+          NEW RECORD! 신기록 달성!
+        </div>
+
+        <h2 class="text-2xl font-black text-slate-900 mb-1">도전 완료!</h2>
+        <p id="result-subtitle" class="text-xs font-semibold text-slate-500 mb-5">원자량 · 분자량 · 화학식량 (10문제)</p>
+
+        <div class="bg-slate-900 text-white rounded-2xl p-5 mb-4 shadow-inner">
+          <div class="text-[11px] font-bold text-teal-400 uppercase tracking-widest mb-1">최종 기록</div>
+          <div class="flex items-baseline justify-center gap-1.5">
+            <span id="result-time" class="text-5xl font-black font-mono tracking-tight">12.34</span>
+            <span class="text-lg font-bold text-slate-400">초</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 mb-6">
+          <span class="text-xs font-semibold text-slate-500">이전 최고 기록</span>
+          <span id="result-prev-best" class="text-sm font-black text-slate-800">기록 없음</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <button onclick="goHome()" class="py-3.5 px-4 rounded-xl bg-white border-2 border-slate-200 text-slate-700 font-extrabold text-sm active:scale-95 transition-all">
+            홈으로
+          </button>
+          <button onclick="startQuiz(state.category)" class="py-3.5 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-extrabold text-sm shadow-md active:scale-95 transition-all">
+            다시 도전
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 업로드된 사진 기반 정확한 화학 데이터
+    // =========================================================================
+    const DATA = {
+      mass: [
+        { type: '원자량', label: 'H', answer: 1 },
+        { type: '원자량', label: 'He', answer: 4 },
+        { type: '원자량', label: 'C', answer: 12 },
+        { type: '원자량', label: 'N', answer: 14 },
+        { type: '원자량', label: 'O', answer: 16 },
+        { type: '원자량', label: 'F', answer: 19 },
+        { type: '원자량', label: 'Na', answer: 23 },
+        { type: '원자량', label: 'Mg', answer: 24 },
+        { type: '원자량', label: 'Al', answer: 27 },
+        { type: '원자량', label: 'S', answer: 32 },
+        { type: '원자량', label: 'Cl', answer: 35.5 },
+        { type: '원자량', label: 'K', answer: 39 },
+        { type: '원자량', label: 'Ca', answer: 40 },
+        { type: '분자량', label: 'H₂', answer: 2 },
+        { type: '분자량', label: 'N₂', answer: 28 },
+        { type: '분자량', label: 'O₂', answer: 32 },
+        { type: '분자량', label: 'CH₄', answer: 16 },
+        { type: '분자량', label: 'NH₃', answer: 17 },
+        { type: '분자량', label: 'H₂O', answer: 18 },
+        { type: '분자량', label: 'CO₂', answer: 44 },
+        { type: '분자량', label: 'HF', answer: 20 },
+        { type: '분자량', label: 'HCl', answer: 36.5 },
+        { type: '분자량', label: 'C₂H₆', answer: 30 },
+        { type: '분자량', label: 'C₃H₄', answer: 40 },
+        { type: '분자량', label: 'C₆H₁₂O₆', answer: 180 },
+        { type: '분자량', label: 'CH₃COOH', answer: 60 },
+        { type: '분자량', label: 'CH₃OH', answer: 32 },
+        { type: '분자량', label: 'C₂H₅OH', answer: 46 },
+        { type: '분자량', label: 'NO', answer: 30 },
+        { type: '분자량', label: 'N₂O', answer: 44 },
+        { type: '분자량', label: 'NO₂', answer: 46 },
+        { type: '화학식량', label: 'NaCl', answer: 58.5 },
+        { type: '화학식량', label: 'NaOH', answer: 40 },
+        { type: '화학식량', label: 'CaCO₃', answer: 100 },
+        { type: '화학식량', label: 'CaCl₂', answer: 111 },
+        { type: '화학식량', label: 'SiO₂', answer: 60 }
+      ],
+      atomicNumber: [
+        { type: '원자 번호', label: 'H', answer: 1 },
+        { type: '원자 번호', label: 'He', answer: 2 },
+        { type: '원자 번호', label: 'Li', answer: 3 },
+        { type: '원자 번호', label: 'Be', answer: 4 },
+        { type: '원자 번호', label: 'B', answer: 5 },
+        { type: '원자 번호', label: 'C', answer: 6 },
+        { type: '원자 번호', label: 'N', answer: 7 },
+        { type: '원자 번호', label: 'O', answer: 8 },
+        { type: '원자 번호', label: 'F', answer: 9 },
+        { type: '원자 번호', label: 'Ne', answer: 10 },
+        { type: '원자 번호', label: 'Na', answer: 11 },
+        { type: '원자 번호', label: 'Mg', answer: 12 },
+        { type: '원자 번호', label: 'Al', answer: 13 },
+        { type: '원자 번호', label: 'Si', answer: 14 },
+        { type: '원자 번호', label: 'P', answer: 15 },
+        { type: '원자 번호', label: 'S', answer: 16 },
+        { type: '원자 번호', label: 'Cl', answer: 17 },
+        { type: '원자 번호', label: 'Ar', answer: 18 },
+        { type: '원자 번호', label: 'K', answer: 19 },
+        { type: '원자 번호', label: 'Ca', answer: 20 }
+      ],
+      periodGroup: [
+        { type: '주기 · 족', label: 'H', answer: '1주기 1족', pair: '1,1' },
+        { type: '주기 · 족', label: 'He', answer: '1주기 18족', pair: '1,18' },
+        { type: '주기 · 족', label: 'Li', answer: '2주기 1족', pair: '2,1' },
+        { type: '주기 · 족', label: 'Be', answer: '2주기 2족', pair: '2,2' },
+        { type: '주기 · 족', label: 'B', answer: '2주기 13족', pair: '2,13' },
+        { type: '주기 · 족', label: 'C', answer: '2주기 14족', pair: '2,14' },
+        { type: '주기 · 족', label: 'N', answer: '2주기 15족', pair: '2,15' },
+        { type: '주기 · 족', label: 'O', answer: '2주기 16족', pair: '2,16' },
+        { type: '주기 · 족', label: 'F', answer: '2주기 17족', pair: '2,17' },
+        { type: '주기 · 족', label: 'Ne', answer: '2주기 18족', pair: '2,18' },
+        { type: '주기 · 족', label: 'Na', answer: '3주기 1족', pair: '3,1' },
+        { type: '주기 · 족', label: 'Mg', answer: '3주기 2족', pair: '3,2' },
+        { type: '주기 · 족', label: 'Al', answer: '3주기 13족', pair: '3,13' },
+        { type: '주기 · 족', label: 'Si', answer: '3주기 14족', pair: '3,14' },
+        { type: '주기 · 족', label: 'P', answer: '3주기 15족', pair: '3,15' },
+        { type: '주기 · 족', label: 'S', answer: '3주기 16족', pair: '3,16' },
+        { type: '주기 · 족', label: 'Cl', answer: '3주기 17족', pair: '3,17' },
+        { type: '주기 · 족', label: 'Ar', answer: '3주기 18족', pair: '3,18' },
+        { type: '주기 · 족', label: 'K', answer: '4주기 1족', pair: '4,1' },
+        { type: '주기 · 족', label: 'Ca', answer: '4주기 2족', pair: '4,2' }
+      ]
+    };
+
+    const CATEGORY_META = {
+      mass: { name: '원자량 · 분자량 · 화학식량', badgeClass: 'bg-sky-100 text-sky-700', prompt: '값은 얼마일까요?' },
+      atomicNumber: { name: '원자 번호 외우기', badgeClass: 'bg-teal-100 text-teal-700', prompt: '원자 번호는 몇 번일까요?' },
+      periodGroup: { name: '주기 · 족 외우기', badgeClass: 'bg-indigo-100 text-indigo-700', prompt: '몇 주기 몇 족일까요?' }
+    };
+
+    // =========================================================================
+    // 2. 앱 상태 및 기록 관리
+    // =========================================================================
+    let state = {
+      category: 'mass',
+      questionCount: 10, // 5 | 10 | 'max'
+      activeQuestionTotal: 10,
+      inputMode: 'input', // 모바일 버전은 자체 키패드가 기본값
+      questions: [],
+      currentIndex: 0,
+      padValue: '',
+      startTime: 0,
+      timerInterval: null,
+      isTransitioning: false
+    };
+
+    function getRecordKey(category, count, mode) {
+      return `chem_time_attack_best_${category}_${count}_${mode}`;
+    }
+
+    function getBestRecord(category, count, mode) {
+      const val = localStorage.getItem(getRecordKey(category, count, mode));
+      return val ? parseFloat(val) : null;
+    }
+
+    function saveBestRecord(category, count, mode, seconds) {
+      localStorage.setItem(getRecordKey(category, count, mode), seconds.toFixed(2));
+    }
+
+    function formatRecordText(best) {
+      return best !== null ? `${best.toFixed(2)}초` : '--.--초';
+    }
+
+    function updateBestRecordUI() {
+      ['mass', 'atomicNumber', 'periodGroup'].forEach(cat => {
+        const el = document.getElementById(`best-${cat}`);
+        if (!el) return;
+        const choiceBest = getBestRecord(cat, state.questionCount, 'choice');
+        const inputBest = getBestRecord(cat, state.questionCount, 'input');
+        el.textContent = `4지선다 ${formatRecordText(choiceBest)} · 키패드 ${formatRecordText(inputBest)}`;
+      });
+    }
+
+    // =========================================================================
+    // 3. 옵션 & 화면 전환
+    // =========================================================================
+    function setQuestionCount(count) {
+      state.questionCount = count;
+      const btn5 = document.getElementById('btn-count-5');
+      const btn10 = document.getElementById('btn-count-10');
+      const btnMax = document.getElementById('btn-count-max');
+      const active = 'bg-slate-900 text-white shadow-xs';
+      const inactive = 'text-slate-500 hover:text-slate-800';
+      btn5.className = `px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${count === 5 ? active : inactive}`;
+      btn10.className = `px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${count === 10 ? active : inactive}`;
+      btnMax.className = `px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${count === 'max' ? active : inactive}`;
+      updateBestRecordUI();
+    }
+
+    function setInputMode(mode) {
+      state.inputMode = mode;
+      const btnChoice = document.getElementById('btn-mode-choice');
+      const btnInput = document.getElementById('btn-mode-input');
+      const active = 'bg-sky-600 text-white shadow-xs';
+      const inactive = 'text-slate-500 hover:text-slate-800';
+      btnChoice.className = `px-4 py-1.5 text-sm font-bold rounded-lg transition-all ${mode === 'choice' ? active : inactive}`;
+      btnInput.className = `px-4 py-1.5 text-sm font-bold rounded-lg transition-all ${mode === 'input' ? active : inactive}`;
+    }
+
+    function showScreen(screenId) {
+      ['screen-home', 'screen-quiz', 'screen-result'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById(screenId).classList.remove('hidden');
+
+      const headerTimer = document.getElementById('header-timer');
+      if (screenId === 'screen-quiz') {
+        headerTimer.classList.remove('hidden');
+        headerTimer.classList.add('flex');
+      } else {
+        headerTimer.classList.add('hidden');
+        headerTimer.classList.remove('flex');
+      }
+    }
+
+    function goHome() {
+      stopTimer();
+      stopConfetti();
+      updateBestRecordUI();
+      showScreen('screen-home');
+    }
+
+    // =========================================================================
+    // 4. 타이머 제어
+    // =========================================================================
+    function getElapsedMs() {
+      return performance.now() - state.startTime;
+    }
+
+    function startTimer() {
+      stopTimer();
+      state.startTime = performance.now();
+      const display = document.getElementById('timer-display');
+      display.textContent = '0.00';
+
+      state.timerInterval = setInterval(() => {
+        display.textContent = (getElapsedMs() / 1000).toFixed(2);
+      }, 20);
+    }
+
+    function stopTimer() {
+      if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+    }
+
+    // =========================================================================
+    // 5. 자체 키패드 입력 제어
+    // =========================================================================
+    function updatePadDisplay(statusClass) {
+      const display = document.getElementById('pad-display');
+      const placeholderText = state.category === 'periodGroup' ? '예: 2,3' : '예: 35.5';
+      if (state.padValue.length === 0) {
+        display.innerHTML = `<span class="text-slate-300 text-lg font-bold">${placeholderText}</span>`;
+      } else {
+        display.textContent = state.padValue;
+      }
+
+      if (statusClass === 'correct') {
+        display.className = 'w-full min-h-[54px] rounded-2xl border-2 border-emerald-500 bg-emerald-50 flex items-center justify-center text-3xl font-black text-emerald-700 tracking-wider shadow-inner transition-all';
+      } else if (statusClass === 'wrong') {
+        display.className = 'w-full min-h-[54px] rounded-2xl border-2 border-rose-500 bg-rose-50 flex items-center justify-center text-3xl font-black text-rose-600 tracking-wider shadow-inner transition-all';
+      } else {
+        display.className = 'w-full min-h-[54px] rounded-2xl border-2 border-slate-200 bg-white flex items-center justify-center text-3xl font-black text-slate-900 tracking-wider shadow-inner transition-all';
+      }
+    }
+
+    function padPress(ch) {
+      if (state.isTransitioning) return;
+      if (state.padValue.length >= 8) return;
+      state.padValue += ch;
+      updatePadDisplay();
+    }
+
+    function padPressSpecial() {
+      if (state.isTransitioning) return;
+      if (state.category === 'periodGroup') {
+        if (!state.padValue.includes(',')) {
+          padPress(',');
+        }
+      } else {
+        if (!state.padValue.includes('.')) {
+          padPress('.');
+        }
+      }
+    }
+
+    function padBackspace() {
+      if (state.isTransitioning) return;
+      state.padValue = state.padValue.slice(0, -1);
+      updatePadDisplay();
+    }
+
+    function padClear() {
+      if (state.isTransitioning) return;
+      state.padValue = '';
+      updatePadDisplay();
+    }
+
+    function padSubmit() {
+      if (state.isTransitioning) return;
+      const raw = state.padValue.trim();
+      if (!raw) return;
+
+      if (state.category === 'periodGroup') {
+        const normalized = normalizePeriodGroup(raw);
+        checkAnswer(normalized ?? raw, null);
+      } else {
+        const numericVal = parseFloat(raw);
+        checkAnswer(isNaN(numericVal) ? raw : numericVal, null);
+      }
+    }
+
+    // =========================================================================
+    // 6. 퀴즈 생성 및 진행
+    // =========================================================================
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function generateChoices(currentItem) {
+      const pool = DATA[state.category]
+        .map(item => item.answer)
+        .filter(ans => String(ans) !== String(currentItem.answer));
+      const uniqueDistractors = Array.from(new Set(pool));
+      const distractors = shuffle(uniqueDistractors).slice(0, 3);
+      return shuffle([currentItem.answer, ...distractors]);
+    }
+
+    function startQuiz(category) {
+      state.category = category;
+      state.currentIndex = 0;
+      state.isTransitioning = false;
+      state.padValue = '';
+
+      const pool = shuffle(DATA[category]);
+      const targetCount = state.questionCount === 'max' ? pool.length : Math.min(state.questionCount, pool.length);
+      state.questions = pool.slice(0, targetCount);
+      state.activeQuestionTotal = state.questions.length;
+
+      const meta = CATEGORY_META[category];
+      const badge = document.getElementById('quiz-category-badge');
+      badge.textContent = meta.name;
+      badge.className = `px-2.5 py-0.5 rounded-full ${meta.badgeClass}`;
+
+      stopConfetti();
+      showScreen('screen-quiz');
+      renderQuestion();
+      startTimer();
+    }
+
+    function renderQuestion() {
+      const q = state.questions[state.currentIndex];
+      const total = state.questions.length;
+      const meta = CATEGORY_META[state.category];
+
+      document.getElementById('quiz-progress-text').textContent = `${state.currentIndex + 1} / ${total}`;
+      document.getElementById('quiz-progress-bar').style.width = `${((state.currentIndex + 1) / total) * 100}%`;
+      document.getElementById('question-type-label').textContent = q.type;
+      document.getElementById('question-prompt').textContent = meta.prompt;
+      document.getElementById('question-target').textContent = q.label;
+
+      const feedback = document.getElementById('feedback-message');
+      feedback.textContent = '';
+      feedback.className = 'h-6 mt-2.5 text-sm font-black flex items-center justify-center';
+
+      const choicesContainer = document.getElementById('choices-container');
+      const keypadContainer = document.getElementById('keypad-container');
+      const padDisplayWrap = document.getElementById('pad-display-wrap');
+
+      if (state.inputMode === 'choice') {
+        choicesContainer.classList.remove('hidden');
+        keypadContainer.classList.add('hidden');
+        padDisplayWrap.classList.add('hidden');
+        choicesContainer.innerHTML = '';
+
+        const choices = generateChoices(q);
+        choices.forEach(choice => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'py-5 px-3 rounded-2xl bg-white border-2 border-slate-200 text-slate-800 font-extrabold text-xl shadow-xs active:scale-95 active:border-sky-400 transition-all';
+          btn.textContent = choice;
+          btn.onclick = () => checkAnswer(choice, btn);
+          choicesContainer.appendChild(btn);
+        });
+      } else {
+        choicesContainer.classList.add('hidden');
+        keypadContainer.classList.remove('hidden');
+        padDisplayWrap.classList.remove('hidden');
+
+        state.padValue = '';
+        const specialKey = document.getElementById('pad-special-key');
+        const padHint = document.getElementById('pad-hint');
+        if (state.category === 'periodGroup') {
+          specialKey.textContent = ',';
+          padHint.textContent = '쉼표(,)로 구분해 입력하세요 (예: 2,14)';
+        } else {
+          specialKey.textContent = '.';
+          padHint.textContent = '숫자 입력 후 제출하기를 누르세요';
+        }
+        updatePadDisplay();
+      }
+    }
+
+    function normalizePeriodGroup(raw) {
+      const cleaned = raw.replace(/주기/g, '').replace(/족/g, '').trim();
+      const parts = cleaned.split(/\s*,\s*|\s+/).filter(Boolean);
+      if (parts.length !== 2) return null;
+      const period = parseInt(parts[0], 10);
+      const group = parseInt(parts[1], 10);
+      if (Number.isNaN(period) || Number.isNaN(group)) return null;
+      return `${period},${group}`;
+    }
+
+    function checkAnswer(selected, btnEl) {
+      if (state.isTransitioning) return;
+
+      const q = state.questions[state.currentIndex];
+      const isCorrect = state.category === 'periodGroup' && typeof selected === 'string' && q.pair
+        ? (selected === q.pair || selected === q.answer)
+        : String(selected) === String(q.answer);
+      const card = document.getElementById('question-card');
+      const feedback = document.getElementById('feedback-message');
+
+      if (isCorrect) {
+        state.isTransitioning = true;
+        if (btnEl) {
+          btnEl.className = 'py-5 px-3 rounded-2xl bg-emerald-500 border-2 border-emerald-600 text-white font-extrabold text-xl shadow-md scale-[1.02] transition-all';
+        } else {
+          updatePadDisplay('correct');
+        }
+        feedback.textContent = '정답입니다! ✓';
+        feedback.className = 'h-6 mt-2.5 text-sm font-black text-emerald-600 flex items-center justify-center';
+
+        setTimeout(() => {
+          state.isTransitioning = false;
+          state.currentIndex += 1;
+          if (state.currentIndex >= state.questions.length) {
+            finishQuiz();
+          } else {
+            renderQuestion();
+          }
+        }, 200);
+      } else {
+        card.classList.remove('animate-shake');
+        void card.offsetWidth;
+        card.classList.add('animate-shake');
+
+        if (btnEl) {
+          btnEl.disabled = true;
+          btnEl.className = 'py-5 px-3 rounded-2xl bg-rose-50 border-2 border-rose-300 text-rose-400 font-bold text-xl line-through opacity-75 cursor-not-allowed transition-all';
+        } else {
+          updatePadDisplay('wrong');
+          setTimeout(() => {
+            state.padValue = '';
+            updatePadDisplay();
+          }, 320);
+        }
+        feedback.textContent = '오답입니다! 다시 시도해 보세요';
+        feedback.className = 'h-6 mt-2.5 text-sm font-black text-rose-500 flex items-center justify-center';
+      }
+    }
+
+    // =========================================================================
+    // 7. 결과 화면 및 신기록 판정
+    // =========================================================================
+    function finishQuiz() {
+      stopTimer();
+      const finalSec = getElapsedMs() / 1000;
+      const modeLabel = state.inputMode === 'choice' ? '4지선다' : '자체 키패드';
+      const countLabel = state.questionCount === 'max' ? `최대 ${state.activeQuestionTotal}문제` : `${state.questionCount}문제`;
+      const prevBest = getBestRecord(state.category, state.questionCount, state.inputMode);
+      const isNewRecord = prevBest === null || finalSec < prevBest;
+
+      if (isNewRecord) {
+        saveBestRecord(state.category, state.questionCount, state.inputMode, finalSec);
+      }
+
+      document.getElementById('result-subtitle').textContent = `${CATEGORY_META[state.category].name} · ${modeLabel} (${countLabel})`;
+      document.getElementById('result-time').textContent = finalSec.toFixed(2);
+      document.getElementById('result-prev-best').textContent = prevBest !== null ? `${prevBest.toFixed(2)}초 (${modeLabel})` : `기록 없음 (${modeLabel} 첫 도전)`;
+
+      const badge = document.getElementById('new-record-badge');
+      if (isNewRecord) {
+        badge.classList.remove('hidden');
+        launchConfetti();
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      showScreen('screen-result');
+    }
+
+    // =========================================================================
+    // 8. 컨페티(폭죽) 애니메이션
+    // =========================================================================
+    let confettiAnimId = null;
+    let particles = [];
+
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ['#0ea5e9', '#6366f1', '#10b981', '#f59e0b', '#f43f5e'];
+      particles = Array.from({ length: 120 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * -canvas.height * 0.5,
+        r: Math.random() * 6 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vx: (Math.random() - 0.5) * 4,
+        vy: Math.random() * 4 + 2.5,
+        rot: Math.random() * 360,
+        vRot: (Math.random() - 0.5) * 10
+      }));
+
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vRot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rot * Math.PI) / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.r / 2, -p.r / 2, p.r, p.r * 0.6);
+          ctx.restore();
+        });
+        particles = particles.filter(p => p.y < canvas.height + 20);
+        if (particles.length > 0) {
+          confettiAnimId = requestAnimationFrame(draw);
+        }
+      }
+      draw();
+    }
+
+    function stopConfetti() {
+      if (confettiAnimId) {
+        cancelAnimationFrame(confettiAnimId);
+        confettiAnimId = null;
+      }
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    // 초기화
+    setQuestionCount(10);
+    setInputMode('input');
+    updateBestRecordUI();
+  </script>
+</body>
+</html>
